@@ -901,10 +901,12 @@ window.onload = () => {
   const saved = sessionStorage.getItem('ig_token');
   if (saved) document.getElementById('tokenInput').value = saved;
   // Set default dates for custom picker (last 7 days)
-  const today = new Date();
-  const weekAgo = new Date(); weekAgo.setDate(today.getDate() - 7);
-  document.getElementById('dateTo').value = today.toISOString().split('T')[0];
-  document.getElementById('dateFrom').value = weekAgo.toISOString().split('T')[0];
+  // 7 full days ending yesterday, using local dates (not UTC)
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+  const weekStart = new Date(yesterday); weekStart.setDate(yesterday.getDate() - 6);
+  document.getElementById('dateTo').value = ymd(yesterday);
+  document.getElementById('dateFrom').value = ymd(weekStart);
 };
 
 function setRange(range, el) {
@@ -931,20 +933,18 @@ function getDateRange() {
   const now = new Date();
   let since, until, label;
 
-  if (currentRange === '7d') {
+  const fmtShort = d => d.toLocaleDateString('es-MX', { month: 'short', day: 'numeric' });
+
+  if (currentRange === '7d' || currentRange === '30d') {
+    // N full days ending yesterday (today excluded). Run on Monday = previous Mon to Sun.
+    const n = currentRange === '7d' ? 7 : 30;
     until = new Date(now);
-    since = new Date(now);
-    since.setDate(now.getDate() - 7);
-    since.setHours(0, 0, 0, 0);
+    until.setDate(now.getDate() - 1);
     until.setHours(23, 59, 59, 999);
-    label = `Últimos 7 días`;
-  } else if (currentRange === '30d') {
-    until = new Date(now);
-    since = new Date(now);
-    since.setDate(now.getDate() - 30);
+    since = new Date(until);
+    since.setDate(until.getDate() - (n - 1));
     since.setHours(0, 0, 0, 0);
-    until.setHours(23, 59, 59, 999);
-    label = `Últimos 30 días`;
+    label = `Últimos ${n} días (${fmtShort(since)} – ${fmtShort(until)})`;
   } else if (currentRange === 'all') {
     since = new Date('2020-01-01');
     until = new Date(now);
@@ -956,11 +956,14 @@ function getDateRange() {
     const fmt = d => d.toLocaleDateString('es-MX', { month: 'short', day: 'numeric' });
     label = `${fmt(since)} – ${fmt(until)}`;
   } else {
-    // fallback
+    // fallback: same as Last 7 days
     until = new Date(now);
-    since = new Date(now);
-    since.setDate(now.getDate() - 7);
-    label = `Últimos 7 días`;
+    until.setDate(now.getDate() - 1);
+    until.setHours(23, 59, 59, 999);
+    since = new Date(until);
+    since.setDate(until.getDate() - 6);
+    since.setHours(0, 0, 0, 0);
+    label = `Últimos 7 días (${fmtShort(since)} – ${fmtShort(until)})`;
   }
 
   return {
